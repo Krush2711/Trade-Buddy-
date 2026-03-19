@@ -32,33 +32,39 @@ def buy_shares(symbol : str, qty:int, type : str):
     price = (get_stock_price(symbol)) # getting pice of stock
     if price is None:
         return{"error":"Invalid stock deatils"}
-    price = int(price)
+    price = round(float(price), 2)
     
     quantity = qty
     type_ = type.lower()
     symbol_ = symbol.upper()
     db = Sessionlocal() 
-    t_p = quantity*price
+    total_price = quantity*price
     amount = db.query(Balance).order_by(Balance.id.desc()).first()
     portfolio = db.query(Portfolio).filter(Portfolio.symbol == symbol_).first()
+    
+    
     if amount is None:
         curr_bal = 0
     else:
         curr_bal = amount.total_money
     
     if "buy" in type:
-        if curr_bal >= (t_p):
-            trade = Trade(symbol=symbol_, quantity = quantity, price = price, type=type_, t_price = t_p)
+        if curr_bal >= (total_price):
+            # insert trade 
+            trade = Trade(symbol=symbol_, quantity = quantity, price = price, type=type_, t_price = total_price)
             db.add(trade)
-            remaing_amout = curr_bal - t_p
-            new_bal = Balance(total_money= remaing_amout) 
-            db.add(new_bal)
+            
+            # update balance
+            remaing_amout = curr_bal - total_price
+            amount.total_money = remaing_amout
+                         
             if portfolio is None:
                 new_stock = Portfolio(symbol=symbol_, quantity=qty, avg_price = price)
                 db.add(new_stock)
             else:
                 old_qty = portfolio.quantity 
                 old_avg = portfolio.avg_price
+                
                 new_qty = qty + old_qty 
                 
                 new_avg = ((old_qty * old_avg) + (qty * price)) / new_qty
@@ -68,13 +74,43 @@ def buy_shares(symbol : str, qty:int, type : str):
                 
             db.commit()
             db.close()
-            return "Working"
+            return {
+                "company": symbol_,
+                "total price" : total_price,
+                "balance remaining" : remaing_amout
+            }
         else :
             db.close()
             return {"error":"amount insufficent"}
         
-    elif "sell" in type:
-        pass 
+    else:
+        
+        if portfolio is None:
+            return {"error":"Stock is not owend"}
+        
+        if portfolio.quantity < quantity :
+            return {"error":"Not enough stock owend"}
+        
+        portfolio.quantity = portfolio.quantity - quantity
+        if portfolio.quantity  == 0:
+            db.delete(portfolio)
+        
+        # insert trade
+        trade = Trade(symbol=symbol_, quantity = quantity, price = price, type=type_, t_price = total_price)
+        db.add(trade)
+        
+        # add balance 
+        remaing_amout = curr_bal + total_price
+        amount.total_money = remaing_amout
+        
+        db.commit()
+        db.close()
+        return {
+                "company": symbol_,
+                "total price" : total_price,
+                "balance remaining" : remaing_amout
+            }
+            
     
 
 
@@ -93,7 +129,9 @@ def add_balance(curr_bal : int):
     db.add(add_bal)
     db.commit()
     db.close()
-    return "Working"
+    return {
+        "Total Balance":total_amount
+    }
 
 
 @app.get('/check_balance')
