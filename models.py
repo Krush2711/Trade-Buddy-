@@ -19,6 +19,15 @@ class Balance(Base):
     id = Column(Integer, primary_key=True)
     total_money = Column(Float)
     
+class Transaction(Base):
+    # transaction history
+    __tablename__ = "transaction"
+    id = Column(Integer, primary_key=True)
+    total_money = Column(Float)
+    type = Column(String)
+    timestamp = Column(DateTime, default=datetime.utcnow)
+    
+    
 class Portfolio(Base):
     __tablename__ = "portfolio"
     id = Column(Integer, primary_key=True)
